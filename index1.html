@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CivicTrack – Report, track and resolve civic issues</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070d1f;--panel:#0d1731;--panel2:#12204a;--line:#1f3166;--cy:#22d3ee;--tx:#f4f8ff;--mut:#8da2cf;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--r:14px}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Sora,system-ui,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#10285e55,transparent),var(--bg);color:var(--tx);line-height:1.55;min-height:100vh}
+a{color:var(--cy);text-decoration:none}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+nav{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:6px;padding:12px 5vw;background:#070d1fd9;backdrop-filter:blur(10px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:700;font-size:1.15rem;margin-right:auto;color:var(--tx)}.logo b{color:var(--cy)}
+nav a.l{color:var(--mut);padding:8px 12px;border-radius:8px;font-size:.9rem;transition:.2s}
+nav a.l:hover,nav a.l.on{color:var(--tx);background:var(--panel2)}
+main{padding:28px 5vw 60px;max-width:1200px;margin:auto}
+section.v{display:none}section.v.on{display:block;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.1;letter-spacing:-.02em}
+h2{font-size:1.5rem;margin-bottom:6px}h3{font-size:1.05rem}
+p.s{color:var(--mut)}
+.hero{display:grid;gap:32px;grid-template-columns:1.2fr 1fr;align-items:center;padding:40px 0}
+@media(max-width:800px){.hero{grid-template-columns:1fr}}
+.btn{background:var(--cy);color:#04101f;border:0;padding:11px 20px;border-radius:10px;font:600 .92rem Sora,sans-serif;cursor:pointer;transition:.2s;display:inline-block}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 22px #22d3ee44}
+.btn.g{background:transparent;color:var(--tx);border:1px solid var(--line)}
+.btn.sm{padding:7px 12px;font-size:.8rem}
+.card{background:linear-gradient(180deg,var(--panel),#0a1228);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.stat b{font-size:2rem;color:var(--cy);display:block}
+label{display:block;font-size:.82rem;color:var(--mut);margin:12px 0 5px}
+input,select,textarea{width:100%;background:#0a1330;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:10px 12px;font:inherit;font-size:.92rem}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+@media(max-width:700px){.row{grid-template-columns:1fr}}
+#pmap,#tmap,#bigmap{height:300px;border-radius:12px;border:1px solid var(--line);margin-top:6px}
+#bigmap{height:62vh}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.75rem;font-weight:600;border:1px solid}
+.Pending{color:var(--warn);border-color:var(--warn)}.In\ Progress{color:var(--cy);border-color:var(--cy)}.Resolved{color:var(--ok);border-color:var(--ok)}
+.sevLow{color:var(--ok)}.sevMedium{color:var(--warn)}.sevHigh{color:#fb923c}.sevCritical{color:var(--bad)}
+.tl{border-left:2px solid var(--line);margin:10px 0 0 6px;padding-left:16px}
+.tl div{margin-bottom:12px;position:relative}.tl div:before{content:"";position:absolute;left:-23px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--cy)}
+.bar{height:8px;background:var(--panel2);border-radius:9px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--cy);transition:width .6s}
+.item{display:grid;gap:12px;grid-template-columns:1fr auto;margin-bottom:12px}
+@media(max-width:700px){.item{grid-template-columns:1fr}}
+.pr{font-weight:700;font-size:1.4rem;text-align:center}
+.pr.hi{color:var(--bad)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--cy);padding:12px 18px;border-radius:10px;z-index:3000;display:none;max-width:90vw}
+img.ph{max-width:100%;max-height:260px;border-radius:12px;margin-top:8px;border:1px solid var(--line)}
+.warn{border-color:var(--warn);background:#fbbf2410}
+.flt{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:14px 0}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<nav>
+  <a class="logo" href="#home">Civic<b>Track</b></a>
+  <a class="l" href="#home" data-v="home">Home</a>
+  <a class="l" href="#report" data-v="report">Report issue</a>
+  <a class="l" href="#track" data-v="track">Track</a>
+  <a class="l" href="#map" data-v="map">Issue map</a>
+  <a class="l" href="#rewards" data-v="rewards">Rewards</a>
+  <a class="l hide" id="nAdmin" href="#admin" data-v="admin">Admin</a>
+  <a class="l" id="nAuth" href="#auth" data-v="auth">Log in</a>
+</nav>
+<main>
+
+<section class="v on" id="home">
+  <div class="hero">
+    <div>
+      <h1>See a problem in your city? Report it. Follow it until it’s fixed.</h1>
+      <p class="s" style="margin:18px 0 24px;max-width:52ch">CivicTrack connects citizens and city departments. Every report gets a tracking ID, a priority score and a public status history.</p>
+      <a class="btn" href="#report">Report an issue</a> <a class="btn g" href="#track">Track a complaint</a>
+    </div>
+    <div class="card"><h3>Live from the database</h3>
+      <div class="grid" style="margin-top:14px">
+        <div class="stat"><b id="hT">–</b><span class="s">reported</span></div>
+        <div class="stat"><b id="hR">–</b><span class="s">resolved</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>1. Report</h3><p class="s">Choose a category, add a photo and pin the location on the map.</p></div>
+    <div class="card"><h3>2. Prioritise</h3><p class="s">Severity, age, similar reports and community confirmations produce a priority score.</p></div>
+    <div class="card"><h3>3. Resolve</h3><p class="s">Administrators assign a department and update the status. Each change is logged.</p></div>
+    <div class="card"><h3>4. Verify</h3><p class="s">Citizens confirm whether an issue still exists or has been fixed.</p></div>
+  </div>
+</section>
+
+<section class="v" id="auth">
+  <div class="card" style="max-width:430px;margin:auto">
+    <h2>Welcome to CivicTrack</h2><p class="s">Log in or create a citizen account.</p><p id="demoNote" class="s hide" style="color:var(--warn)"></p>
+    <div id="authOut" class="hide"><p>Signed in as <b id="who"></b></p><button class="btn g" style="margin-top:12px" id="logout">Log out</button></div>
+    <div id="authIn">
+      <label>Email</label><input id="em" type="email" autocomplete="email">
+      <label>Password (6+ characters)</label><input id="pw" type="password" autocomplete="current-password">
+      <div style="display:flex;gap:10px;margin-top:18px"><button class="btn" id="login">Log in</button><button class="btn g" id="reg">Register</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="v" id="report">
+  <h2>Report a civic issue</h2><p class="s">A tracking ID is generated when you submit. You earn 10 points for every report.</p>
+  <form id="rf" class="card" style="margin-top:16px">
+    <div class="row">
+      <div><label>Category</label><select id="cat"></select></div>
+      <div><label>Severity</label><select id="sev"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+    </div>
+    <label>Title</label><input id="ttl" required maxlength="90">
+    <label>Description</label><textarea id="dsc" required maxlength="800"></textarea>
+    <label>Photograph</label><input id="img" type="file" accept="image/*">
+    <p class="s" id="aiNote" style="font-size:.8rem;margin-top:4px"></p>
+    <img id="prev" class="ph hide" alt="Preview">
+    <label>Location (area or landmark)</label>
+    <div style="display:flex;gap:8px"><input id="addr" required placeholder="e.g. Rajkamal Chowk, Amravati"><button type="button" class="btn g sm" id="find">Find on map</button><button type="button" class="btn g sm" id="gps">Use GPS</button></div>
+    <div id="pmap"></div><p class="s" style="font-size:.8rem">Click the map to set the exact point.</p>
+    <div id="dupBox" class="card warn hide" style="margin-top:14px"></div>
+    <button class="btn" style="margin-top:18px" id="sub">Submit complaint</button>
+  </form>
+  <div id="done" class="card hide" style="margin-top:16px"><h3>Complaint submitted</h3><p>Your tracking ID: <b id="newId" style="color:var(--cy);font-size:1.3rem"></b></p><a class="btn sm" id="newLink" href="#track">View status</a></div>
+</section>
+
+<section class="v" id="track">
+  <h2>Track a complaint</h2>
+  <div style="display:flex;gap:10px;margin:14px 0;max-width:520px"><input id="tid" placeholder="CT-XXXXXX-XXXX"><button class="btn" id="tgo">Search</button></div>
+  <div id="tres"></div>
+</section>
+
+<section class="v" id="map">
+  <h2>Issue map</h2><p class="s">Amravati, Maharashtra. All reported issues, coloured by severity.</p>
+  <div id="bigmap"></div>
+</section>
+
+<section class="v" id="admin">
+  <h2>Administrator dashboard</h2>
+  <div class="grid" id="kpis" style="margin:14px 0"></div>
+  <div class="card" id="cats"></div>
+  <div class="flt">
+    <select id="fc"><option value="">All categories</option></select>
+    <select id="fs"><option value="">All severities</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+    <select id="fst"><option value="">All statuses</option><option>Pending</option><option>In Progress</option><option>Resolved</option></select>
+    <input id="fl" placeholder="Filter by location">
+  </div>
+  <div id="list"></div>
+</section>
+<section class="v" id="rewards">
+  <h2>Rewards</h2><p class="s">Earn points for helping your city. Points are stored in the database when reports and verifications happen.</p>
+  <div class="grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
+    <div class="card" id="rMe"></div>
+    <div class="card"><h3>How to earn points</h3><p style="margin-top:8px">+10 submit a report</p><p>+2 verify someone else’s report</p><p>+5 your report moves to In Progress</p><p>+20 your report is Resolved</p></div>
+    <div class="card"><h3>Leaderboard</h3><div id="rBoard"></div></div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ============ CONFIG – replace with your Firebase project values ============ */
+const CFG={
+  firebase:{apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",storageBucket:"YOUR_PROJECT.appspot.com",appId:"YOUR_APP_ID"},
+  ADMIN_EMAILS:["admin@civictrack.demo"],   // accounts with admin access (also enforce in Firestore rules)
+  AI_ENDPOINT:""                        // optional: POST {image:dataURL} -> {category:"Pothole"}; leave empty to disable
+};
+/* Leave apiKey as YOUR_API_KEY to run in offline demo mode (browser storage). For live mode also add:
+ match /users/{u}{allow read:if true;allow write:if request.auth!=null;}
+ Suggested Firestore rules (paste in Firebase console):
+ match /complaints/{id}{
+   allow read: if true;
+   allow create: if request.auth!=null;
+   allow update: if request.auth.token.email in ['admin@civictrack.demo']
+     || (request.auth!=null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes']));
+ } */
+const LOCAL=CFG.firebase.apiKey.startsWith("YOUR")||typeof firebase==="undefined";
+const API={},subs=[],mem={};var READY=false;
+const ST={get:k=>{try{return localStorage.getItem(k)}catch{return mem[k]??null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{mem[k]=v}}};
+if(!LOCAL){
+  firebase.initializeApp(CFG.firebase);
+  const auth=firebase.auth(),db=firebase.firestore(),st=firebase.storage(),FV=firebase.firestore.FieldValue,C=()=>db.collection("complaints"),U=()=>db.collection("users");
+  const rows=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+  Object.assign(API,{
+    onAuth:f=>auth.onAuthStateChanged(u=>f(u&&{uid:u.uid,email:u.email})),
+    login:(e,p)=>auth.signInWithEmailAndPassword(e,p),
+    register:async(e,p)=>{const r=await auth.createUserWithEmailAndPassword(e,p);await U().doc(r.user.uid).set({name:e.split("@")[0],points:0,reports:0,checks:0})},
+    logout:()=>auth.signOut(),
+    watch:(f,er)=>C().orderBy("createdMs","desc").onSnapshot(s=>f(rows(s)),er),
+    get:async id=>{const d=await C().doc(id).get();return d.exists?d.data():null},
+    add:(id,d)=>C().doc(id).set(d),
+    vote:(id,uid,v)=>C().doc(id).update({["votes."+uid]:v}),
+    setStatus:(id,p,h)=>C().doc(id).update({...p,history:FV.arrayUnion(h)}),
+    award:(uid,n,k)=>U().doc(uid).set({points:FV.increment(n),[k]:FV.increment(1)},{merge:true}),
+    board:f=>U().orderBy("points","desc").limit(20).onSnapshot(s=>f(rows(s))),
+    me:async uid=>{const d=await U().doc(uid).get();return d.exists?d.data():{points:0}},
+    upload:async(id,b)=>{const r=st.ref("complaints/"+id+".jpg");await r.put(b);return r.getDownloadURL()}
+  });
+}else{
+  const ld=()=>JSON.parse(ST.get("ct_db")||'{"c":{},"u":{},"a":{"admin@civictrack.demo":{"pw":"admin123","uid":"admin"}}}');
+  const sv=d=>{ST.set("ct_db",JSON.stringify(d));subs.forEach(f=>f())};
+  const cbs=[],sess=()=>JSON.parse(ST.get("ct_s")||"null"),setS=u=>{ST.set("ct_s",JSON.stringify(u));cbs.forEach(f=>f(u))};
+  Object.assign(API,{
+    onAuth:f=>{cbs.push(f);f(sess())},
+    login:async(e,p)=>{const a=ld().a[e];if(!a||a.pw!==p)throw new Error("Wrong email or password");setS({uid:a.uid,email:e})},
+    register:async(e,p)=>{const d=ld();if(d.a[e])throw new Error("Email already registered");if(p.length<6)throw new Error("Password needs 6+ characters");
+      const uid="u"+Date.now();d.a[e]={pw:p,uid};d.u[uid]={name:e.split("@")[0],points:0,reports:0,checks:0};sv(d);setS({uid,email:e})},
+    logout:async()=>setS(null),
+    watch:f=>{const r=()=>f(Object.entries(ld().c).map(([id,v])=>({id,...v})).sort((a,b)=>b.createdMs-a.createdMs));subs.push(r);r()},
+    get:async id=>ld().c[id]||null,
+    add:async(id,x)=>{const d=ld();d.c[id]=x;sv(d)},
+    vote:async(id,uid,v)=>{const d=ld();d.c[id].votes=d.c[id].votes||{};d.c[id].votes[uid]=v;sv(d)},
+    setStatus:async(id,p,h)=>{const d=ld();Object.assign(d.c[id],p);d.c[id].history.push(h);sv(d)},
+    award:async(uid,n,k)=>{const d=ld(),u=d.u[uid]=d.u[uid]||{name:"citizen",points:0};u.points+=n;u[k]=(u[k]||0)+1;sv(d)},
+    board:f=>{const r=()=>f(Object.entries(ld().u).map(([id,v])=>({id,...v})).sort((a,b)=>b.points-a.points).slice(0,20));subs.push(r);r()},
+    me:async uid=>ld().u[uid]||{points:0},
+    upload:async()=>{throw 0}
+  });
+}
+const CATS={"Pothole":"Roads & Public Works","Garbage overflow":"Sanitation","Broken streetlight":"Electricity","Water leakage":"Water Supply","Damaged road":"Roads & Public Works","Drainage":"Drainage","Other":"General"};
+const DEPTS=[...new Set(Object.values(CATS))];
+const SEV={Low:15,Medium:35,High:60,Critical:80},SC={Low:"#34d399",Medium:"#fbbf24",High:"#fb923c",Critical:"#f87171"};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast=m=>{const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",3500)};
+const fmt=ms=>new Date(ms).toLocaleString();
+let user=null,isAdmin=false,all=[],photoBlob=null,photoURL="",pt=null,dupOK=false;
+
+/* ---- priority scoring: severity + similar reports + confirmations + age ---- */
+function prio(c){if(c.status==="Resolved")return 0;
+  const ex=Object.values(c.votes||{}).filter(v=>v==="exists").length;
+  const age=Math.min(10,(Date.now()-c.createdMs)/864e5);
+  return Math.min(100,Math.round(SEV[c.severity]+Math.min(10,(c.similar||0)*3)+Math.min(10,ex*2)+age))}
+const dist=(a,b,c,d)=>{const r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
+
+/* ---- router ---- */
+function route(){const [v,arg]=(location.hash.slice(1)||"home").split("/");
+  let id=$("#"+v)?v:"home";if(id==="admin"&&!isAdmin)id=user?"home":"auth";
+  $$("section.v").forEach(s=>s.classList.toggle("on",s.id===id));
+  $$("nav a.l").forEach(a=>a.classList.toggle("on",a.dataset.v===id));
+  if(id==="report"){initPMap();setTimeout(()=>pm.invalidateSize(),100)}
+  if(id==="map"){initBig();setTimeout(()=>{bm.invalidateSize();drawBig()},100)}
+  if(id==="track"&&arg){$("#tid").value=arg;doTrack(arg)}
+  if(id==="admin")drawAdmin();if(id==="rewards")drawRewards();
+  scrollTo(0,0)}
+addEventListener("hashchange",route);
+
+/* ---- auth ---- */
+API.onAuth(u=>{user=u;isAdmin=!!u&&CFG.ADMIN_EMAILS.includes(u.email);
+  $("#nAdmin").classList.toggle("hide",!isAdmin);$("#nAuth").textContent=u?"Account":"Log in";
+  $("#authIn").classList.toggle("hide",!!u);$("#authOut").classList.toggle("hide",!u);$("#who").textContent=u?u.email+(isAdmin?" (admin)":""):"";READY&&route()});
+const authDo=fn=>async()=>{try{await API[fn]($("#em").value.trim(),$("#pw").value);toast("Signed in");location.hash=isAdmin?"#admin":"#home"}catch(e){toast(e.message.replace("Firebase: ",""))}};
+$("#login").onclick=authDo("login");$("#reg").onclick=authDo("register");
+$("#logout").onclick=()=>API.logout().then(()=>location.hash="#home");
+
+/* ---- live data (public read) ---- */
+API.watch(list=>{all=list;
+  $("#hT").textContent=all.length;$("#hR").textContent=all.filter(c=>c.status==="Resolved").length;
+  if($("#admin").classList.contains("on"))drawAdmin();if($("#map").classList.contains("on"))drawBig()},e=>toast("Database: "+e.message));
+
+/* ---- report form ---- */
+$("#cat").innerHTML=Object.keys(CATS).map(c=>`<option>${c}</option>`).join("");
+$("#fc").innerHTML+=Object.keys(CATS).map(c=>`<option>${c}</option>`).join("");
+$("#aiNote").textContent=CFG.AI_ENDPOINT?"Upload a photo to get a suggested category.":"AI category suggestion is not enabled in this build. Choose the category manually.";
+const OSM="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",ATT="© OpenStreetMap contributors © CARTO";
+let pm,pmk;
+function setPt(lat,lng,zoom){pt={lat,lng};if(pmk)pmk.setLatLng(pt);else pmk=L.marker(pt).addTo(pm);if(zoom)pm.setView(pt,zoom);dupOK=false;$("#dupBox").classList.add("hide")}
+function initPMap(){if(pm)return;pm=L.map("pmap").setView([20.932,77.752],13);L.tileLayer(OSM,{attribution:ATT,maxZoom:19}).addTo(pm);pm.on("click",e=>setPt(e.latlng.lat,e.latlng.lng))}
+$("#gps").onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setPt(p.coords.latitude,p.coords.longitude,17),()=>toast("Location permission denied")):toast("GPS not supported");
+$("#find").onclick=async()=>{try{const r=await(await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent($("#addr").value+(/amravati/i.test($("#addr").value)?"":", Amravati")))).json();r[0]?setPt(+r[0].lat,+r[0].lon,16):toast("Place not found")}catch{toast("Search failed")}};
+$("#img").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  const bmp=await createImageBitmap(f),k=Math.min(1,800/Math.max(bmp.width,bmp.height)),cv=document.createElement("canvas");
+  cv.width=bmp.width*k;cv.height=bmp.height*k;cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+  photoURL=cv.toDataURL("image/jpeg",.65);photoBlob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.65));
+  $("#prev").src=photoURL;$("#prev").classList.remove("hide");
+  if(CFG.AI_ENDPOINT)try{const r=await(await fetch(CFG.AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:photoURL})})).json();
+    if(CATS[r.category]){$("#cat").value=r.category;$("#aiNote").textContent="AI suggested: "+r.category+" (you can change it)"}}catch{$("#aiNote").textContent="AI service unavailable. Choose the category manually."}};
+const genId=()=>{const d=new Date(),a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<4;i++)s+=a[Math.floor(Math.random()*a.length)];
+  return `CT-${String(d.getFullYear()).slice(2)}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}-${s}`};
+$("#rf").onsubmit=async e=>{e.preventDefault();
+  if(!user){toast("Please log in to report an issue");location.hash="#auth";return}
+  if(!pt)return toast("Set the location on the map first");
+  const cat=$("#cat").value,near=all.filter(c=>c.category===cat&&c.status!=="Resolved"&&dist(c.lat,c.lng,pt.lat,pt.lng)<150);
+  if(near.length&&!dupOK){dupOK=true;const b=$("#dupBox");b.classList.remove("hide");
+    b.innerHTML=`<h3>Possible duplicate</h3><p class="s">Similar open reports within 150 m:</p>`+near.map(c=>`<p><a href="#track/${c.id}">${c.id}</a> – ${esc(c.title)}</p>`).join("")+`<p class="s">If this is the same issue, open it and confirm it. Otherwise press Submit again.</p>`;return}
+  $("#sub").disabled=true;const id=genId();let url="";
+  try{if(photoBlob){try{url=await API.upload(id,photoBlob)}catch{url=photoURL}}
+    const now=Date.now();
+    await API.add(id,{category:cat,title:$("#ttl").value.trim(),description:$("#dsc").value.trim(),severity:$("#sev").value,address:$("#addr").value.trim(),
+      lat:pt.lat,lng:pt.lng,photo:url,status:"Pending",department:"Unassigned",similar:near.length,votes:{},uid:user.uid,createdMs:now,
+      history:[{status:"Pending",note:"Complaint submitted",by:"Citizen",at:now}]});
+    API.award(user.uid,10,"reports");toast("Complaint submitted. You earned 10 points!");$("#rf").reset();$("#prev").classList.add("hide");photoBlob=null;photoURL="";dupOK=false;$("#dupBox").classList.add("hide");
+    $("#newId").textContent=id;$("#newLink").href="#track/"+id;$("#done").classList.remove("hide")
+  }catch(err){toast("Could not submit: "+err.message)}$("#sub").disabled=false};
+
+/* ---- tracking ---- */
+let tm;
+$("#tgo").onclick=()=>{const v=$("#tid").value.trim().toUpperCase();if(v)location.hash="#track/"+v};
+$("#tid").onkeydown=e=>e.key==="Enter"&&$("#tgo").click();
+async function doTrack(id){const out=$("#tres");out.innerHTML='<p class="s">Searching…</p>';
+  try{const c0=await API.get(id);if(!c0){out.innerHTML=`<div class="card warn">No complaint found with ID <b>${esc(id)}</b>. Check the ID and try again.</div>`;return}
+    const c=c0,v=Object.values(c.votes||{}),ex=v.filter(x=>x==="exists").length,rs=v.filter(x=>x==="resolved").length;
+    out.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>${esc(c.title)}</h3><span class="badge ${c.status.replace(" ","\\ ")}">${c.status}</span></div>
+    <p class="s">${esc(id)} · ${esc(c.category)} · <span class="sev${c.severity}">${c.severity}</span> · Priority ${prio(c)}/100 · ${esc(c.department)}</p>
+    <p style="margin-top:10px">${esc(c.description)}</p><p class="s" style="margin-top:6px">📍 ${esc(c.address)}</p>
+    ${c.photo?`<img class="ph" src="${esc(c.photo)}" alt="Issue photo">`:""}
+    <div id="tmap"></div>
+    <h3 style="margin-top:20px">Status history</h3><div class="tl">${(c.history||[]).slice().reverse().map(h=>`<div><b>${esc(h.status)}</b> – ${esc(h.note||"")}<br><span class="s" style="font-size:.8rem">${fmt(h.at)} · ${esc(h.by)}</span></div>`).join("")}</div>
+    <h3 style="margin-top:12px">Community verification</h3><p class="s">${ex} say it still exists · ${rs} say it is resolved</p>
+    <div style="display:flex;gap:10px;margin-top:8px"><button class="btn g sm" data-vt="exists">Still exists</button><button class="btn g sm" data-vt="resolved">Looks resolved</button></div></div>`;
+    tm&&tm.remove();tm=L.map("tmap").setView([c.lat,c.lng],16);L.tileLayer(OSM,{attribution:ATT,maxZoom:19}).addTo(tm);L.marker([c.lat,c.lng]).addTo(tm);
+    $$("[data-vt]").forEach(b=>b.onclick=async()=>{if(!user){toast("Log in to verify");location.hash="#auth";return}
+      try{const first=!(c.votes||{})[user.uid];await API.vote(id,user.uid,b.dataset.vt);if(first){API.award(user.uid,2,"checks");toast("Thanks! You earned 2 points")}else toast("Response updated");doTrack(id)}catch(e){toast(e.message)}})
+  }catch(e){out.innerHTML=`<div class="card warn">${esc(e.message)}</div>`}}
+
+/* ---- public map ---- */
+let bm,layer;
+function initBig(){if(bm)return;bm=L.map("bigmap").setView([20.932,77.752],13);L.tileLayer(OSM,{attribution:ATT,maxZoom:19}).addTo(bm);layer=L.layerGroup().addTo(bm)}
+function drawBig(){layer.clearLayers();all.forEach(c=>L.circleMarker([c.lat,c.lng],{radius:c.status==="Resolved"?6:9,color:"#fff",weight:1,fillColor:c.status==="Resolved"?"#34d399":SC[c.severity],fillOpacity:.9})
+  .bindPopup(`<b>${esc(c.title)}</b><br>${esc(c.category)} · ${c.severity} · ${c.status}<br><a href="#track/${c.id}">${c.id}</a>`).addTo(layer));
+  if(all.length)bm.fitBounds(all.map(c=>[c.lat,c.lng]),{maxZoom:15,padding:[30,30]})}
+
+/* ---- admin ---- */
+["#fc","#fs","#fst","#fl"].forEach(s=>$(s).oninput=drawAdmin);
+function drawAdmin(){if(!isAdmin)return;const n=s=>all.filter(c=>c.status===s).length;
+  const hi=all.filter(c=>prio(c)>=70).length;
+  $("#kpis").innerHTML=[["Total",all.length],["Pending",n("Pending")],["In progress",n("In Progress")],["Resolved",n("Resolved")],["High priority",hi]].map(([a,b])=>`<div class="card stat"><b>${b}</b><span class="s">${a}</span></div>`).join("");
+  const mx=Math.max(1,...Object.keys(CATS).map(k=>all.filter(c=>c.category===k).length));
+  $("#cats").innerHTML="<h3>Complaints by category</h3>"+Object.keys(CATS).map(k=>{const q=all.filter(c=>c.category===k).length;return `<div class="s" style="margin-top:8px">${k} (${q})</div><div class="bar"><i style="width:${q/mx*100}%"></i></div>`}).join("");
+  const f={category:$("#fc").value,severity:$("#fs").value,status:$("#fst").value},l=$("#fl").value.toLowerCase();
+  const rows=all.filter(c=>Object.keys(f).every(k=>!f[k]||c[k]===f[k])&&(!l||c.address.toLowerCase().includes(l))).sort((a,b)=>prio(b)-prio(a));
+  const keep=document.activeElement&&document.activeElement.id==="fl";
+  $("#list").innerHTML=rows.length?rows.map(c=>`<div class="card item"><div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(c.title)}</b><span class="badge ${c.status.replace(" ","\\ ")}">${c.status}</span>${prio(c)>=70?'<span class="badge" style="color:var(--bad);border-color:var(--bad)">High priority</span>':""}</div>
+    <p class="s" style="font-size:.82rem"><a href="#track/${c.id}">${c.id}</a> · ${esc(c.category)} · <span class="sev${c.severity}">${c.severity}</span> · ${esc(c.address)} · ${c.similar?c.similar+" similar · ":""}${fmt(c.createdMs)}</p>
+    <div class="row" style="margin-top:8px"><select data-f="st"><option ${c.status==="Pending"?"selected":""}>Pending</option><option ${c.status==="In Progress"?"selected":""}>In Progress</option><option ${c.status==="Resolved"?"selected":""}>Resolved</option></select>
+    <select data-f="dp"><option>Unassigned</option>${DEPTS.map(d=>`<option ${c.department===d?"selected":""}>${d}</option>`).join("")}</select></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><input data-f="nt" placeholder="Note for the history (optional)"><button class="btn sm" data-id="${c.id}">Save</button></div></div>
+    <div><div class="pr ${prio(c)>=70?"hi":""}">${prio(c)}</div><div class="s" style="font-size:.75rem">priority</div></div></div>`).join(""):'<p class="s">No complaints match these filters.</p>';
+  $$("[data-id]").forEach(b=>b.onclick=async()=>{const box=b.closest(".item"),c=all.find(x=>x.id===b.dataset.id),s=box.querySelector("[data-f=st]").value,dp=box.querySelector("[data-f=dp]").value,nt=box.querySelector("[data-f=nt]").value.trim();
+    const e={status:s,note:nt||(s!==c.status?"Status changed to "+s:"Assigned to "+dp),by:user.email,at:Date.now()};
+    try{await API.setStatus(c.id,{status:s,department:dp},e);const pts=s===c.status?0:s==="Resolved"?20:s==="In Progress"?5:0;if(pts&&c.uid)API.award(c.uid,pts,s==="Resolved"?"fixed":"acted");toast("Updated "+c.id+(pts?" – citizen earned "+pts+" points":""))}catch(err){toast(err.message)}});
+  if(keep)$("#fl").focus()}
+/* ---- rewards ---- */
+const LV=[[0,"Newcomer"],[50,"Contributor"],[150,"Guardian"],[300,"City Champion"]];
+const BADGES=[["First report","reports",1],["Active citizen","reports",5],["Eagle eye","checks",5],["Problem solver","fixed",1]];
+let board=[];API.board(b=>{board=b;if($("#rewards").classList.contains("on"))drawRewards()});
+async function drawRewards(){
+  const m=user?await API.me(user.uid):null,p=m?m.points||0:0;let li=0;LV.forEach((l,i)=>{if(p>=l[0])li=i});const nx=LV[li+1];
+  $("#rMe").innerHTML=user?`<h3>${LV[li][1]}</h3><b style="font-size:2.2rem;color:var(--cy)">${p}</b> <span class="s">points</span>
+    ${nx?`<div class="bar" style="margin-top:10px"><i style="width:${(p-LV[li][0])/(nx[0]-LV[li][0])*100}%"></i></div><p class="s">${nx[0]-p} points to ${nx[1]}</p>`:'<p class="s">Highest level reached.</p>'}
+    <p style="margin-top:12px"><b>Badges</b></p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${BADGES.map(([n,k,t])=>{const on=(m[k]||0)>=t;return `<span class="badge" style="${on?"color:var(--cy);border-color:var(--cy)":"color:var(--mut);border-color:var(--line);opacity:.6"}">${n}${on?"":" (locked)"}</span>`}).join("")}</div>`
+    :'<h3>Your progress</h3><p class="s" style="margin:8px 0 12px">Log in to start earning points and badges.</p><a class="btn sm" href="#auth">Log in</a>';
+  $("#rBoard").innerHTML=board.length?board.map((u,i)=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${i+1}. ${esc(u.name||"citizen")}</span><b>${u.points||0}</b></div>`).join(""):'<p class="s" style="margin-top:8px">No points earned yet. Report an issue to get on the board.</p>'}
+if(LOCAL){$("#demoNote").classList.remove("hide");$("#demoNote").textContent="Demo mode: data is saved in this browser only. Admin login: admin@civictrack.demo / admin123. Add Firebase keys to go live."}
+addEventListener("error",e=>toast("Error: "+e.message));
+READY=true;route();
+</script>
+</body>
+</html>
